@@ -1,0 +1,47 @@
+name: Nexo ISO üret
+
+on:
+  workflow_dispatch:
+    inputs:
+      voice:
+        description: 'Hey Nova ses katmanını da ekle (daha büyük ISO, daha uzun sürer)'
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Boş disk alanı aç
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+
+      - name: ISO üret
+        env:
+          NEXO_VOICE: ${{ inputs.voice && '1' || '0' }}
+        run: |
+          chmod +x iso/build-iso.sh iso/chroot-setup.sh system/* iso/overlay/usr/local/lib/nexo/agetty-wrapper || true
+          sudo -E bash iso/build-iso.sh 2>&1 | tee build.log
+          ls -lh nexo-*.iso*
+
+      - name: ISO'yu yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexo-iso
+          path: |
+            nexo-*.iso
+            nexo-*.iso.sha256
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Yapı günlüğünü yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
