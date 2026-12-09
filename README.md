@@ -149,3 +149,22 @@ Kaldırmak: `sudo ./system/uninstall.sh` (verileri de silmek için `--purge`).
 - İlk açılışta sihirbaz çıkar (ad, renk, API anahtarı, PIN); Nova seni adınla karşılar.
 - Nova zamanlayıcı/hatırlatıcı kurabilir ("10 dakika sonra su içmemi hatırlat"); süre dolunca ekranda bildirim ve sesli alarm çıkar.
 - Sıradaki: görev çubuğu simgeleri için sistem tepsisi, Wi-Fi/ses hızlı ayar paneli.
+
+## Nexo Launcher (Android)
+
+Telefonda Nexo, Android'in üstünde çalışan bir **ana ekran uygulaması**dır (`android/`). Telefonun sistemine dokunmaz;
+istediğin an eski ana ekranı seçersin ya da uygulamayı silersin.
+
+- Arayüz masaüstündekiyle aynıdır (`shell/`); `android/web/android-shim.js` sunucunun (nexod) yerine geçer.
+- Telefondaki uygulamalar Başlat menüsünde (simgeleriyle) listelenir; Nova "kamerayı aç" gibi komutlarla açabilir.
+- Nova: API anahtarı Android Keystore ile şifrelenerek saklanır, konuşma geçmişi uygulamanın özel alanında tutulur (10 gün).
+- Derleme: GitHub › Actions › **Nexo APK üret** → `nexo-apk` içindeki `app-debug.apk`.
+- Bilinen sınırlar (v0.1): "Hey Nova" sesli uyandırma yok (küreye dokun), zamanlayıcılar yalnızca Nexo açıkken çalar,
+  Dosyalar/Terminal/Güç yok (telefonda anlamsız), duvar kâğıdı Nexo'nun kendi canvas duvar kâğıtlarıdır.
+
+## Ekran açılmazsa (sorun giderme)
+
+- Nexo ekranı açılamazsa sistem önce **yazılım çizimiyle otomatik yeniden dener**; yine olmazsa konsolda kalır.
+- Başka bir konsol için **Sağ Ctrl + F2** (VirtualBox) ya da Ctrl+Alt+F2: parolasız otomatik açılır. Orada `nexo-doctor` yaz;
+  süreçleri, ekran kartını, oturumu ve günlüklerin son satırlarını tek ekranda gösterir.
+- Günlükler: `~/.cache/nexo/` (`cage.log`, `nexod.log`, `browser.log`).

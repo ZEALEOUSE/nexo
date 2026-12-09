@@ -61,6 +61,7 @@ printf '127.0.0.1\tlocalhost\n127.0.1.1\tnexo\n' > /etc/hosts
 
 say "Nexo dosyaları"
 install -Dm755 "$B/system/nexo-session"  /usr/local/bin/nexo-session
+install -Dm755 "$B/system/nexo-doctor"   /usr/local/bin/nexo-doctor
 install -Dm755 "$B/system/nexo-inner"    /usr/local/lib/nexo/nexo-inner
 install -Dm755 "$B/system/nexo-reset.sh" /usr/local/lib/nexo/nexo-reset.sh
 cp -a "$B/overlay/." /

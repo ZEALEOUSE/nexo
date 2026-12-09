@@ -272,7 +272,7 @@ const SettingsApp = {
         });
         return [h('h3', {}, 'Sistem'), h('div', { class: 'kv' }, kv.flat().map((x) => h('span', {}, x))),
           h('h3', {}, 'Ekran kilidi'),
-          h('div', { class: 'card' }, h('span', { class: 'muted' }, 'Alt+L ile kilitlenir. Bilgisayar giriş şifresinin yerini tutmaz.'),
+          h('div', { class: 'card' }, h('span', { class: 'muted' }, (window.NEXO_ANDROID ? 'Başlat menüsündeki kilit simgesiyle kilitlenir. Telefonun kendi kilidinin yerini tutmaz.' : 'Alt+L ile kilitlenir. Bilgisayar giriş şifresinin yerini tutmaz.')),
             h('div', { class: 'row' },
               h('button', { class: 'btn', onclick: safe(async () => {
                 const cur = SETTINGS.has_pin ? prompt('Mevcut PIN') : ''; if (cur === null) return;
@@ -293,6 +293,7 @@ const SettingsApp = {
       'Güç': async () => [h('h3', {}, 'Güç'), h('div', { class: 'row' },
         [['suspend', 'Uyku'], ['logout', 'Oturumu kapat'], ['reboot', 'Yeniden başlat'], ['shutdown', 'Kapat']].map(([a, t]) => h('button', { class: 'btn', onclick: () => confirmPower(a) }, t)))],
     };
+    if (window.NEXO_ANDROID) { delete tabs['Ağ']; delete tabs['Ses ve Ekran']; delete tabs['Güç']; }
     const side = h('div', { class: 'side' });
     const show = async (name) => {
       [...side.children].forEach((b) => b.classList.toggle('on', b.textContent === name));
@@ -315,7 +316,9 @@ function modal(...kids) { const b = $('#modal-box'); b.replaceChildren(...kids);
 function closeModal() { $('#modal').classList.add('hidden'); $('#modal-box').classList.remove('wide'); }
 
 // ---------- başlat menüsü ----------
-const BUILTIN = [FilesApp, TerminalApp, NovaApp, SettingsApp];
+const BUILTIN = window.NEXO_ANDROID ? [NovaApp, SettingsApp] : [FilesApp, TerminalApp, NovaApp, SettingsApp];
+const appGlyph = (a) => (a.icon ? h('img', { src: a.icon, alt: '' }) : a.name[0].toUpperCase());
+const APP_TILES = window.NEXO_ANDROID ? 12 : 8;
 let SYSAPPS = [], SHOW_ALL = false, LIVE = false;
 const launchSys = (a) => safe(async () => { hideStart(); const r = await api('launch', { id: a.id }); if (!r.ok) toast(r.message); });
 function tile(label, glyph, onclick) { return h('button', { class: 'tile', onclick }, h('div', { class: 'tg' }, glyph), h('span', {}, label)); }
@@ -325,7 +328,7 @@ function renderStart(q = '') {
   if (ql || SHOW_ALL) {
     const items = [];
     BUILTIN.filter((a) => a.title.toLowerCase().includes(ql)).forEach((a) => items.push(h('button', { class: 'sitem', onclick: () => { openWindow(a); hideStart(); } }, icon(a.icon), a.title, h('small', {}, 'Nexo'))));
-    sys.slice(0, 80).forEach((a) => items.push(h('button', { class: 'sitem', onclick: launchSys(a) }, icon('app'), a.name)));
+    sys.slice(0, 300).forEach((a) => items.push(h('button', { class: 'sitem', onclick: launchSys(a) }, a.icon ? h('img', { class: 'ai', src: a.icon, alt: '' }) : icon('app'), a.name)));
     if (!ql) items.unshift(h('div', { class: 'sec' }, h('span', {}, 'Tüm uygulamalar'), h('button', { onclick: () => { SHOW_ALL = false; renderStart(); } }, '‹ Geri')));
     box.replaceChildren(...(items.length ? items : [h('p', { class: 'muted', style: 'padding:12px' }, 'Sonuç yok')]));
     return;
@@ -334,13 +337,13 @@ function renderStart(q = '') {
     h('div', { class: 'sec' }, h('span', {}, 'Nexo')),
     h('div', { class: 'tiles' }, [...BUILTIN.map((a) => tile(a.title, icon(a.icon), () => { openWindow(a); hideStart(); })),
       LIVE ? tile('Nexo\'yu Kur', '⤓', safe(async () => { hideStart(); const r = await api('launch', { id: 'nexo-installer.desktop' }); if (!r.ok) toast(r.message); })) : null]),
-    h('div', { class: 'sec' }, h('span', {}, 'Uygulamalar'), SYSAPPS.length > 8 ? h('button', { onclick: () => { SHOW_ALL = true; renderStart(); } }, 'Tümü ›') : null),
-    h('div', { class: 'tiles' }, SYSAPPS.slice(0, 8).map((a) => tile(a.name, a.name[0].toUpperCase(), launchSys(a)))));
+    h('div', { class: 'sec' }, h('span', {}, 'Uygulamalar'), SYSAPPS.length > APP_TILES ? h('button', { onclick: () => { SHOW_ALL = true; renderStart(); } }, 'Tümü ›') : null),
+    h('div', { class: 'tiles' }, SYSAPPS.slice(0, APP_TILES).map((a) => tile(a.name, appGlyph(a), launchSys(a)))));
 }
 const hideStart = () => { $('#start').classList.add('hidden'); $('#power-menu').classList.add('hidden'); };
 function toggleStart() {
   const s = $('#start');
-  if (s.classList.contains('hidden')) { s.classList.remove('hidden'); SHOW_ALL = false; $('#start-search').value = ''; renderStart(); $('#start-search').focus(); } else hideStart();
+  if (s.classList.contains('hidden')) { if (window.NEXO_ANDROID) api('apps').then((r) => { SYSAPPS = r.apps; renderStart($('#start-search').value); }).catch(() => {}); s.classList.remove('hidden'); SHOW_ALL = false; $('#start-search').value = ''; renderStart(); $('#start-search').focus(); } else hideStart();
 }
 
 // ---------- ekran kilidi ----------
@@ -363,18 +366,19 @@ async function unlockSubmit(e) {
 function showSetup() {
   const el = $('#setup'); el.classList.remove('hidden');
   const d = { name: '', accent: SETTINGS.appearance.accent, api_key: '', pin: '' };
-  let step = 0; const TOTAL = 4;
+  let step = 0; const TOTAL = 3;
   const dots = () => h('div', { class: 'dots' }, Array.from({ length: TOTAL }, (_, i) => h('i', { class: i <= step ? 'on' : '' })));
   const err = h('div', { class: 'err' });
   const view = (title, text, inputs, next, opts = {}) => {
     const acts = h('div', { class: 'acts' },
       step > 0 && !opts.noBack ? h('button', { class: 'btn', onclick: () => { step--; render(); } }, 'Geri') : null,
-      opts.skip ? h('button', { class: 'btn', onclick: () => { step++; render(); } }, 'Şimdilik atla') : null,
+      opts.skip ? h('button', { class: 'btn', onclick: typeof opts.skip === 'function' ? opts.skip : () => { step++; render(); } }, 'Şimdilik atla') : null,
       h('button', { class: 'btn pri', onclick: next }, opts.label || 'Devam'));
     el.replaceChildren(h('div', { class: 'su' }, h('div', { class: 'big-orb' }), h('h1', {}, title), h('p', {}, text), inputs, err, acts, dots()));
     const i = el.querySelector('input[type=text],input[type=password]'); if (i) i.focus();
   };
   const go = () => { err.textContent = ''; step++; render(); };
+  const fin = () => safe(async () => { await api('setup/complete', { name: d.name, accent: d.accent, api_key: d.api_key, pin: '' }); SETTINGS = await api('settings'); finish(); })();
   function render() {
     err.textContent = '';
     if (step === 0) {
@@ -387,20 +391,12 @@ function showSetup() {
       view(`Memnun oldum, ${d.name}.`, 'Nexo\'ya bir renk seç. Bunu sonra Ayarlar\'dan değiştirebilirsin.', sw, go);
     } else if (step === 2) {
       const k = h('input', { type: 'password', placeholder: 'Claude API anahtarı (isteğe bağlı)', autocomplete: 'off', value: d.api_key });
-      view('Zekâm nereden geliyor?', 'Düşünmem için Claude API anahtarı gerekir. Yoksa şimdilik atlayabilirsin; o zamana kadar yalnızca basit komutları yapabilirim. Konuşmalar bu bilgisayarda kalır, 10 gün sonra silinir.', k, () => { d.api_key = k.value.trim(); go(); }, { skip: true });
-    } else if (step === 3) {
-      const p1 = h('input', { type: 'password', inputmode: 'numeric', placeholder: 'PIN (4-12 rakam)', autocomplete: 'off' });
-      const p2 = h('input', { type: 'password', inputmode: 'numeric', placeholder: 'PIN tekrar', autocomplete: 'off' });
-      const fin = (pin) => safe(async () => { await api('setup/complete', { name: d.name, accent: d.accent, api_key: d.api_key, pin }); SETTINGS = await api('settings'); finish(); })();
-      view('Ekran kilidi', 'İstersen Nexo ekranını bir PIN ile kilitleyebilirsin (Alt+L). Bu, bilgisayar giriş şifrenin yerini tutmaz; başında değilken ekranı korur.',
-        h('div', { style: 'display:flex;flex-direction:column;gap:8px;width:100%' }, p1, p2),
-        () => { if (!p1.value && !p2.value) return fin(''); if (!/^\d{4,12}$/.test(p1.value)) { err.textContent = 'PIN 4-12 rakam olmalı'; return; } if (p1.value !== p2.value) { err.textContent = 'PIN\'ler uyuşmuyor'; return; } fin(p1.value); },
-        { label: 'Bitir' });
+      view('Zekâm nereden geliyor?', 'Düşünmem için Claude API anahtarı gerekir. Yoksa şimdilik atlayabilirsin; o zamana kadar yalnızca basit komutları yapabilirim. Konuşmalar bu bilgisayarda kalır, 10 gün sonra silinir.', k, () => { d.api_key = k.value.trim(); fin(); }, { skip: () => { d.api_key = ''; fin(); }, label: 'Bitir' });
     }
   }
   function finish() {
     el.classList.add('hidden'); $('#start-user').textContent = SETTINGS.user.name || 'Nexo';
-    $('#nova-reply').textContent = `Hoş geldin ${SETTINGS.user.name}. Alt + Boşluk ile beni istediğin an çağırabilirsin.`;
+    $('#nova-reply').textContent = (window.NEXO_ANDROID ? `Hoş geldin ${SETTINGS.user.name}. Sağ alttaki küreye dokunarak beni istediğin an çağırabilirsin.` : `Hoş geldin ${SETTINGS.user.name}. Alt + Boşluk ile beni istediğin an çağırabilirsin.`);
     $('#nova-bar').classList.remove('hidden'); setOrb('speaking');
     setTimeout(() => { $('#nova-bar').classList.add('hidden'); setOrb('idle'); }, 7000);
   }
@@ -513,6 +509,7 @@ async function boot() {
     $('#nova-reply').textContent = await novaAsk(t);
   });
 
+  addEventListener('nexo-home', () => { hideStart(); closePanel(); closeModal(); toggleNovaBar(false); for (const o of WM.wins.values()) minWin(o); });
   let metaDown = false;
   addEventListener('keydown', (e) => {
     if (lockOpen()) return;

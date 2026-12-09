@@ -1,0 +1,27 @@
+/* Nexo Android: dokunmatik, dar ekran düzeni */
+html.android,html.android body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html.android input,html.android textarea{user-select:text;-webkit-user-select:text;font-size:16px}
+html.android #desk-hint,html.android #power-wrap{display:none}
+html.android #windows{inset:0 0 76px 0}
+html.android .win{inset:0!important;width:auto!important;height:auto!important;border-radius:0;resize:none;min-width:0}
+html.android .win .title button[title="Büyüt"]{display:none}
+html.android #taskbar{bottom:10px;height:56px;border-radius:20px}
+html.android #start-btn,html.android .tb{width:46px;height:46px}
+html.android #tray{right:12px;top:8px;bottom:auto;gap:10px;font-size:13px}
+html.android #orb{right:14px;bottom:14px}
+html.android #nova-bar{right:12px;left:12px;width:auto;bottom:80px}
+html.android #notif-panel{z-index:975;right:10px;left:10px;width:auto;bottom:76px;max-height:70vh}
+html.android #start{z-index:970;left:8px;right:8px;transform:none;bottom:76px;width:auto;max-height:calc(100% - 96px)}
+html.android .tiles{grid-template-columns:repeat(4,1fr)}
+html.android .tile{font-size:11px}
+html.android .tg{width:50px;height:50px;overflow:hidden}
+html.android .tg img{width:100%;height:100%;object-fit:cover;border-radius:13px;display:block}
+html.android .sitem{padding:12px 10px}
+html.android .sitem .ai{width:30px;height:30px;border-radius:8px}
+html.android .set{flex-direction:column}
+html.android .side{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
+html.android .side button{white-space:nowrap}
+html.android .page{padding:14px}
+html.android .wps{grid-template-columns:repeat(2,1fr)}
+html.android #modal-box{width:min(420px,94vw)}
+html.android .chatform{padding-bottom:6px}

@@ -2,8 +2,18 @@
 # Nexo oturumu (dış kabuk): ekranı cage (tek uygulamalı Wayland) ile açar, içeride nexo-inner çalışır.
 # nexod ve tarayıcı cage'in İÇİNDE başlar; böylece nexod'un açtığı uygulamalar (kurucu, tarayıcı vb.)
 # WAYLAND_DISPLAY'i miras alır ve ekranda görünebilir.
+# Çıkış kodu: 0 = normal kapandı, 3 = ekran açılamadı (iki deneme de erken öldü).
 set -u
-mkdir -p "$HOME/.cache/nexo"
+LOG="$HOME/.cache/nexo"
+mkdir -p "$LOG"
+say() { printf '\033[1;36m[Nexo]\033[0m %s\n' "$*"; }
+
+# Wayland için çalışma dizini şart; oturum yöneticisi vermediyse kendimiz oluştururuz
+if [[ -z ${XDG_RUNTIME_DIR:-} || ! -d ${XDG_RUNTIME_DIR:-/nonexistent} ]]; then
+  export XDG_RUNTIME_DIR="/tmp/nexo-run-$(id -u)"
+  mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+fi
+export XDG_SESSION_TYPE=wayland
 
 # Klavye düzeni (/etc/default/keyboard) cage'e aktarılır
 if [[ -r /etc/default/keyboard ]]; then
@@ -14,9 +24,45 @@ if [[ -r /etc/default/keyboard ]]; then
 fi
 
 export WLR_NO_HARDWARE_CURSORS=1
+export WLR_LIBINPUT_NO_DEVICES=1   # fare/klavye geç gelse de cage kapanmasın
 # Sanal makinede veya "nexo.safe" çekirdek parametresiyle yazılım çizimi (ekran kartı sorunlarına karşı)
 if grep -qw 'nexo.safe' /proc/cmdline 2>/dev/null || { command -v systemd-detect-virt >/dev/null && systemd-detect-virt -q; }; then
   export WLR_RENDERER=pixman NEXO_SOFTGL=1
 fi
 
-exec cage -s -- /usr/local/lib/nexo/nexo-inner
+# Ekran kartı (DRM) aygıtı yoksa sürücüleri yüklemeyi dene ve 10 sn'ye kadar bekle
+if ! ls /dev/dri/card* >/dev/null 2>&1; then
+  say "Ekran aygıtı bulunamadı; sürücüler yükleniyor…"
+  sudo -n modprobe -a vmwgfx virtio_gpu bochs simpledrm 2>/dev/null
+  for _ in $(seq 1 20); do ls /dev/dri/card* >/dev/null 2>&1 && break; sleep 0.5; done
+fi
+ls /dev/dri/card* >/dev/null 2>&1 || say "Uyarı: ekran aygıtı hâlâ yok (VM ayarında Ekran › 3B hızlandırma açık olmalı)."
+
+run_cage() {
+  : >"$LOG/cage.log"
+  cage -s -- /usr/local/lib/nexo/nexo-inner >>"$LOG/cage.log" 2>&1
+}
+
+if grep -qw 'nexo.debug' /proc/cmdline 2>/dev/null; then
+  say "Hata ayıklama kipi: masaüstü başlatılmadı. Rapor:"
+  sleep 4
+  nexo-doctor
+  echo; echo "Masaüstünü denemek için:  nexo-session"
+  exit 3
+fi
+
+say "Masaüstü başlatılıyor… (ilk açılışta 20-40 sn sürebilir)"
+t0=$(date +%s)
+run_cage; rc=$?
+if (( $(date +%s) - t0 < 15 )) && [[ $rc -ne 0 ]]; then
+  say "Ekran açılamadı (kod $rc). Yazılım çizimiyle yeniden deniyorum…"
+  cp "$LOG/cage.log" "$LOG/cage.first.log" 2>/dev/null
+  export WLR_RENDERER=pixman NEXO_SOFTGL=1
+  t0=$(date +%s)
+  run_cage; rc=$?
+  if (( $(date +%s) - t0 < 15 )) && [[ $rc -ne 0 ]]; then
+    say "Ekran yine açılamadı (kod $rc)."
+    exit 3
+  fi
+fi
+exit 0

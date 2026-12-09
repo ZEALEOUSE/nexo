@@ -89,7 +89,11 @@ menuentry "Nexo" {
     initrd /live/initrd.img
 }
 menuentry "Nexo (guvenli grafik: yazilim cizimi)" {
-    linux /live/vmlinuz $LIVE_ARGS nexo.safe nomodeset
+    linux /live/vmlinuz $LIVE_ARGS nexo.safe
+    initrd /live/initrd.img
+}
+menuentry "Nexo (hata ayiklama: rapor goster)" {
+    linux /live/vmlinuz $LIVE_ARGS nexo.debug
     initrd /live/initrd.img
 }
 menuentry "Nexo (bellege yukle: USB cikarilabilir)" {

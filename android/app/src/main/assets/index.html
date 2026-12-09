@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark" data-wall="aurora">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/nexo.css">
+<link rel="stylesheet" href="/android.css">
+</head>
+<body>
+<div id="desktop">
+  <canvas id="wall"></canvas>
+  <div id="desk-hint"><b>Nexo</b><span>Alt + Boşluk: Nova · Win: Başlat</span></div>
+  <div id="windows"></div>
+</div>
+
+<div id="start" class="hidden">
+  <input id="start-search" type="text" placeholder="Uygulama veya dosya ara" autocomplete="off">
+  <div id="start-list"></div>
+  <div id="start-foot">
+    <span id="start-user">Nexo</span>
+    <button id="start-lock" title="Kilitle (Alt+L)"><svg viewBox="0 0 24 24"><path d="M6 10V8a6 6 0 1112 0v2h1a1 1 0 011 1v9a1 1 0 01-1 1H5a1 1 0 01-1-1v-9a1 1 0 011-1zm2 0h8V8a4 4 0 10-8 0z"/></svg></button>
+    <div id="power-wrap">
+      <button id="start-power" title="Güç">⏻</button>
+      <div id="power-menu" class="hidden">
+        <button data-p="suspend">Uyku</button>
+        <button data-p="logout">Oturumu kapat</button>
+        <button data-p="reboot">Yeniden başlat</button>
+        <button data-p="shutdown">Kapat</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="nova-bar" class="hidden">
+  <div id="nova-reply"></div>
+  <form id="nova-form"><input id="nova-input" type="text" placeholder="Nova'ya sor…" autocomplete="off"><button>Gönder</button></form>
+</div>
+<div id="orb" class="idle" title="Nova (Alt + Boşluk)"><i></i><i></i><i></i></div>
+
+<div id="taskbar">
+  <button id="start-btn" title="Başlat"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg></button>
+  <div id="task-items"></div>
+</div>
+<div id="tray"><span id="t-vol"></span><span id="t-bat"></span>
+  <button id="t-bell" title="Bildirimler ve zamanlayıcılar"><svg viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 002.4-2h-4.8A2.5 2.5 0 0012 22zm7-6V11a7 7 0 10-14 0v5l-2 2v1h18v-1z"/></svg><b id="bell-n" class="hidden">0</b></button>
+  <span id="clock"></span></div>
+<div id="notice-stack"></div>
+<div id="notif-panel" class="hidden"></div>
+
+<div id="setup" class="hidden"></div>
+<div id="lock" class="hidden"><div class="lk"><div id="lk-time"></div><div id="lk-date"></div><div class="lk-orb"></div>
+  <form id="lk-form"><input id="lk-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN"><p id="lk-err"></p></form></div></div>
+<div id="modal" class="hidden"><div id="modal-box"></div></div>
+<div id="toast" class="hidden"></div>
+<div id="bye" class="hidden"><div><b>Nexo</b><p id="bye-text"></p></div></div>
+<script src="/android-shim.js"></script>
+<script src="/wallpaper.js"></script>
+<script src="/nexo.js"></script>
+</body>
+</html>

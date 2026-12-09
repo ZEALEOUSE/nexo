@@ -40,7 +40,7 @@ for b in chromium chromium-browser google-chrome google-chrome-stable; do
 done
 if [[ -n $BROWSER ]]; then
   FLAGS=(--kiosk "--app=$URL" --user-data-dir="$LOG/browser" --no-first-run --no-default-browser-check
-         --ozone-platform=wayland --disable-features=Translate --disable-pinch --overscroll-history-navigation=0)
+         --ozone-platform=wayland --disable-features=Translate --disable-dev-shm-usage --disable-pinch --overscroll-history-navigation=0)
   [[ -n ${NEXO_SOFTGL:-} ]] && FLAGS+=(--disable-gpu)
   "$BROWSER" "${FLAGS[@]}" >>"$LOG/browser.log" 2>&1
 elif command -v firefox >/dev/null; then

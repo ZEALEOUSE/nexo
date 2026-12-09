@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Nexo durum raporu: ekran açılmazsa tek komutla gerekli bilgiyi toplar (fotoğrafını çekip gönder).
+H="$(getent passwd 1000 | cut -d: -f6)"; [[ -d $H ]] || H="$HOME"
+L="$H/.cache/nexo"
+tl() { [[ -s $1 ]] && { echo "--- $(basename "$1")"; tail -n "${2:-8}" "$1" | cut -c1-150; } || echo "--- $(basename "$1"): (yok/boş)"; }
+echo "=== Nexo doktor $(cat /opt/nexo/VERSION 2>/dev/null) ==="
+echo "sanal makine: $(systemd-detect-virt 2>/dev/null) | çekirdek: $(uname -r) | bellek: $(free -m | awk '/Mem/{print $2" MB"}')"
+echo "-- çalışan süreçler"; pgrep -a 'cage|chromium|nexod|python3' | cut -c1-110 | head -8
+echo "-- ekran kartı (DRM)"; ls /dev/dri 2>&1 | tr '\n' ' '; echo; lsmod | awk '/vmwgfx|vboxvideo|virtio_gpu|i915|amdgpu|nouveau|bochs/{print "modül: "$1}'
+echo "-- çekirdek ekran iletileri"; (sudo -n dmesg 2>/dev/null || dmesg 2>/dev/null) | grep -iE "drm|vmwgfx|svga|vbox|fb0|simpledrm" | tail -6 | cut -c1-140
+echo "-- oturumlar"; loginctl list-sessions --no-legend 2>&1 | head -4
+echo "-- /run/user"; ls -ld "/run/user/$(id -u 1000 2>/dev/null)" 2>&1 | cut -c1-80
+echo "-- kullanıcı"; id nexo 2>&1 | cut -c1-140
+tl "$L/cage.log" 12; tl "$L/cage.first.log" 6; tl "$L/nexod.log" 6; tl "$L/browser.log" 8
