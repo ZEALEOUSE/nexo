@@ -16,10 +16,13 @@ apt-get update
 
 say "Çekirdek ve canlı sistem"
 apt-get install -y --no-install-recommends \
-  linux-image-amd64 live-boot live-config live-config-systemd systemd-sysv initramfs-tools \
+  linux-image-amd64 systemd-sysv initramfs-tools \
   sudo udev kmod dbus dbus-user-session libpam-systemd policykit-1 \
   locales console-setup keyboard-configuration less nano curl ca-certificates unzip \
   systemd-timesyncd usbutils pciutils
+
+say "Canlı sistem (tavsiye edilen paketlerle: user-setup canlı kullanıcıyı oluşturur)"
+apt-get install -y live-boot live-config live-config-systemd user-setup tzdata
 
 say "Ağ, ses, ekran ve donanım yazılımları"
 apt-get install -y --no-install-recommends \
@@ -91,6 +94,12 @@ done
 
 say "Servisler"
 systemctl enable NetworkManager systemd-timesyncd
+
+say "Doğrulama: canlı kullanıcıyı oluşturan paketler kurulu mu?"
+for pkg in live-boot live-config live-config-systemd user-setup sudo cage chromium calamares; do
+  if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then echo "  var: $pkg"; else echo "  HATA: kurulu değil: $pkg"; exit 1; fi
+done
+ls /lib/live/config/ | sed 's/^/  live-config adımı: /'
 
 say "Başlangıç görüntüsü (initramfs) güncelleniyor"
 update-initramfs -u -k all

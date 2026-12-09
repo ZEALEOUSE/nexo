@@ -49,16 +49,28 @@ Nexo'yu "Ubuntu'nun içinde bir oturum" olarak değil, **kendi başına açılan
 Bilgisayar açılınca GRUB menüsünde **Nexo** yazar, giriş ekranı veya Ubuntu masaüstü görünmez; doğrudan Nexo açılır.
 Altta hâlâ Linux çekirdeği vardır (Android ve ChromeOS da böyledir); ama kullanıcı olarak başka bir sistem görmezsin.
 
-**1) ISO'yu üret** (bir kez; Linux gerekir). Windows'ta en kolayı WSL2:
+**1a) ISO'yu bulutta ürettir (Linux gerekmez, önerilen).** GitHub'ın ücretsiz sunucusu senin yerine derler; sen hazır ISO'yu indirirsin:
+
+1. github.com'da ücretsiz hesap aç › sağ üstte **+ › New repository** › ad: `nexo` › **Public** seç (ücretsiz depolama için gerekli; içinde kişisel veri/anahtar yok) › Create.
+2. Bu zip'i bilgisayarında aç. Depo sayfasında **uploading an existing file** bağlantısına tıkla ve açtığın klasörün **içindekileri** (`nexod`, `shell`, `system`, `iso`, `.github`, `VERSION`, `README.md`...) sürükle bırak › **Commit changes**.
+3. Üstteki **Actions** sekmesi › soldan **Nexo ISO üret** › **Run workflow** › yeşil düğme. 40-70 dakika sürer; kapatıp gidebilirsin.
+4. Bitince çalıştırmaya tıkla › en altta **Artifacts › nexo-iso** indir (zip içinden `nexo-0.6.iso` çıkar).
+5. **Rufus**: ISO'yu seç › USB'yi seç › Başla (istenirse "DD görüntüsü kipinde yaz"). Veya VirtualBox'a ISO olarak tak.
+
+`.github` klasörü yüklenmezse: **Add file › Create new file**, ad kutusuna `.github/workflows/build-iso.yml` yaz ve zip'teki aynı dosyanın içeriğini yapıştır.
+
+Hata verirse aynı sayfadan **build-log** indirip son 30 satırını bana gönder.
+
+**1b) Ya da kendi bilgisayarında üret** (Linux gerekir). Windows'ta en kolayı WSL2:
 
 ```powershell
 wsl --install -d Ubuntu          # PowerShell (yönetici), sonra bilgisayarı yeniden başlat
 ```
 ```bash
 # Ubuntu (WSL) terminalinde; dosyaları Linux tarafına (~) kopyala, /mnt/c altında yavaş olur
-cp /mnt/c/Users/<kullanıcı>/Downloads/nexo-os-v0.4.zip ~ && cd ~ && unzip nexo-os-v0.4.zip && cd nexo
+cp /mnt/c/Users/<kullanıcı>/Downloads/nexo-os-v0.6.zip ~ && cd ~ && unzip nexo-os-v0.6.zip && cd nexo
 sudo ./iso/build-iso.sh                  # 20-40 dk sürer, internet ve ~20 GB boş alan ister
-cp nexo-0.4.iso /mnt/c/Users/<kullanıcı>/Desktop/
+cp nexo-0.6.iso /mnt/c/Users/<kullanıcı>/Desktop/
 ```
 Hızlı deneme için `FAST=1 sudo -E ./iso/build-iso.sh` (daha büyük ama çok daha hızlı sıkıştırır). Yarıda kesilirse `REUSE=1` ile devam eder.
 "Hey Nova" ses katmanı da isteniyorsa `NEXO_VOICE=1 sudo -E ./iso/build-iso.sh`.
