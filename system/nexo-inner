@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# cage içinde çalışır: yerel sunucuyu (nexod) ve ses katmanını başlatır, sonra tam ekran kabuğu açar.
+# Kabuk (tarayıcı) kapanınca cage ve oturum da kapanır.
+set -u
+
+export NEXO_PORT="${NEXO_PORT:-7777}"
+PREFIX="${NEXO_PREFIX:-/opt/nexo}"
+export PYTHONPATH="$PREFIX"
+PY="$PREFIX/venv/bin/python"
+[[ -x $PY ]] || PY=python3
+RUNTIME="${XDG_RUNTIME_DIR:-/tmp}/nexo-$(id -u)"
+LOG="$HOME/.cache/nexo"
+mkdir -p "$LOG"
+
+cleanup() {
+  # DİKKAT: "kill 0" tüm süreç grubunu öldürür; yalnızca tanımlı PID'lere sinyal gönder
+  [[ -n ${NEXOD_PID:-} ]] && kill "$NEXOD_PID" 2>/dev/null
+  [[ -n ${VOICE_PID:-} ]] && kill "$VOICE_PID" 2>/dev/null
+  return 0
+}
+trap cleanup EXIT
+
+# 1) yerel sunucu
+"$PY" -m nexod >"$LOG/nexod.log" 2>&1 &
+NEXOD_PID=$!
+for _ in $(seq 1 60); do [[ -s $RUNTIME/token ]] && break; sleep 0.1; done
+if [[ ! -s $RUNTIME/token ]]; then echo "nexod başlamadı, bkz. $LOG/nexod.log" >&2; sleep 5; exit 1; fi
+URL="http://127.0.0.1:$NEXO_PORT/?k=$(cat "$RUNTIME/token")"
+
+# 2) Nova ses katmanı (kuruluysa)
+if "$PY" -c "import numpy, sounddevice, faster_whisper" 2>/dev/null; then
+  "$PY" -m nexod.nova.voice >>"$LOG/voice.log" 2>&1 &
+  VOICE_PID=$!
+fi
+
+# 3) tam ekran kabuk (ön planda: kapanınca oturum biter)
+BROWSER=""
+for b in chromium chromium-browser google-chrome google-chrome-stable; do
+  command -v "$b" >/dev/null && { BROWSER=$b; break; }
+done
+if [[ -n $BROWSER ]]; then
+  FLAGS=(--kiosk "--app=$URL" --user-data-dir="$LOG/browser" --no-first-run --no-default-browser-check
+         --ozone-platform=wayland --disable-features=Translate --disable-pinch --overscroll-history-navigation=0)
+  [[ -n ${NEXO_SOFTGL:-} ]] && FLAGS+=(--disable-gpu)
+  "$BROWSER" "${FLAGS[@]}" >>"$LOG/browser.log" 2>&1
+elif command -v firefox >/dev/null; then
+  firefox --kiosk "$URL"
+else
+  echo "Tarayıcı yok" >&2; sleep 5; exit 1
+fi

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Nexo tek kullanıcılı bir sistemdir: tty1'de ilk normal kullanıcıyla otomatik giriş yapılır.
+# Güvenlik: disk şifrelemesi (LUKS) ve Nexo ekran kilidi (Alt+L) bunu dengeler.
+U=$(getent passwd | awk -F: '$3>=1000 && $3<60000 && $7 !~ /(nologin|false)$/ {print $1; exit}')
+if [ -n "$U" ]; then exec /sbin/agetty --autologin "$U" --noclear "$@"; fi
+exec /sbin/agetty --noclear "$@"

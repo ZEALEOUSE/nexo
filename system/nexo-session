@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Nexo oturumu (dış kabuk): ekranı cage (tek uygulamalı Wayland) ile açar, içeride nexo-inner çalışır.
+# nexod ve tarayıcı cage'in İÇİNDE başlar; böylece nexod'un açtığı uygulamalar (kurucu, tarayıcı vb.)
+# WAYLAND_DISPLAY'i miras alır ve ekranda görünebilir.
+set -u
+mkdir -p "$HOME/.cache/nexo"
+
+# Klavye düzeni (/etc/default/keyboard) cage'e aktarılır
+if [[ -r /etc/default/keyboard ]]; then
+  # shellcheck disable=SC1091
+  . /etc/default/keyboard
+  export XKB_DEFAULT_LAYOUT="${XKBLAYOUT:-us}"
+  [[ -n "${XKBVARIANT:-}" ]] && export XKB_DEFAULT_VARIANT="$XKBVARIANT"
+fi
+
+export WLR_NO_HARDWARE_CURSORS=1
+# Sanal makinede veya "nexo.safe" çekirdek parametresiyle yazılım çizimi (ekran kartı sorunlarına karşı)
+if grep -qw 'nexo.safe' /proc/cmdline 2>/dev/null || { command -v systemd-detect-virt >/dev/null && systemd-detect-virt -q; }; then
+  export WLR_RENDERER=pixman NEXO_SOFTGL=1
+fi
+
+exec cage -s -- /usr/local/lib/nexo/nexo-inner

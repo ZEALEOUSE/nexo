@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Nexo
+Comment=Nexo masaüstü ve Nova yapay zekâ asistanı
+Exec=/usr/local/bin/nexo-session
+Type=Application
+DesktopNames=Nexo

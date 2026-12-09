@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Nexo'yu Kur
+Comment=Nexo'yu bu bilgisayara kalıcı olarak kur
+Exec=sudo -E calamares
+TryExec=calamares
+Icon=system-software-install
+Terminal=false
+Categories=System;
