@@ -211,6 +211,11 @@ class Handler(BaseHTTPRequestHandler):
         if u.path.startswith("/api/"):
             if not self._guard(False):
                 return
+            if u.path == "/api/state":  # arayüz çalıştı: oturum betiği bunu bekliyor
+                try:
+                    (config.RUNTIME / "ui-ok").touch()
+                except OSError:
+                    pass
             if u.path == "/api/events":
                 return self._sse()
             if u.path == "/api/fs/raw":  # duvar kâğıdı görselleri

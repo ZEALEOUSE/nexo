@@ -28,7 +28,7 @@ say "Ağ, ses, ekran ve donanım yazılımları"
 apt-get install -y --no-install-recommends \
   network-manager wpasupplicant iw wireless-regdb \
   pipewire pipewire-pulse pipewire-alsa wireplumber alsa-utils \
-  cage xwayland chromium brightnessctl espeak-ng xdg-utils \
+  cage xwayland chromium firefox-esr brightnessctl espeak-ng xdg-utils \
   libgl1-mesa-dri mesa-vulkan-drivers libgbm1 libegl1 \
   fonts-inter fonts-noto-core fonts-noto-color-emoji \
   firmware-linux firmware-iwlwifi firmware-realtek firmware-atheros firmware-misc-nonfree \

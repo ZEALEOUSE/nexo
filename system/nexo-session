@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Nexo oturumu (dış kabuk): ekranı cage (tek uygulamalı Wayland) ile açar, içeride nexo-inner çalışır.
-# nexod ve tarayıcı cage'in İÇİNDE başlar; böylece nexod'un açtığı uygulamalar (kurucu, tarayıcı vb.)
-# WAYLAND_DISPLAY'i miras alır ve ekranda görünebilir.
-# Çıkış kodu: 0 = normal kapandı, 3 = ekran açılamadı (iki deneme de erken öldü).
+# Nexo oturumu (dis kabuk): ekrani cage (tek uygulamali Wayland) ile acar, iceride nexo-inner calisir.
+# nexod ve tarayici cage'in ICINDE baslar; boylece nexod'un actigi uygulamalar (kurucu, tarayici vb.)
+# WAYLAND_DISPLAY'i miras alir ve ekranda gorunebilir.
+# Cikis kodu: 0 = normal kapandi, 3 = ekran acilamadi (iki deneme de erken oldu).
 set -u
 LOG="$HOME/.cache/nexo"
 mkdir -p "$LOG"
 say() { printf '\033[1;36m[Nexo]\033[0m %s\n' "$*"; }
 
-# Wayland için çalışma dizini şart; oturum yöneticisi vermediyse kendimiz oluştururuz
+# Wayland icin calisma dizini sart; oturum yoneticisi vermediyse kendimiz olustururuz
 if [[ -z ${XDG_RUNTIME_DIR:-} || ! -d ${XDG_RUNTIME_DIR:-/nonexistent} ]]; then
   export XDG_RUNTIME_DIR="/tmp/nexo-run-$(id -u)"
   mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
 fi
 export XDG_SESSION_TYPE=wayland
 
-# Klavye düzeni (/etc/default/keyboard) cage'e aktarılır
+# Klavye duzeni (/etc/default/keyboard) cage'e aktarilir
 if [[ -r /etc/default/keyboard ]]; then
   # shellcheck disable=SC1091
   . /etc/default/keyboard
@@ -24,45 +24,60 @@ if [[ -r /etc/default/keyboard ]]; then
 fi
 
 export WLR_NO_HARDWARE_CURSORS=1
-export WLR_LIBINPUT_NO_DEVICES=1   # fare/klavye geç gelse de cage kapanmasın
-# Sanal makinede veya "nexo.safe" çekirdek parametresiyle yazılım çizimi (ekran kartı sorunlarına karşı)
+export WLR_LIBINPUT_NO_DEVICES=1   # fare/klavye gec gelse de cage kapanmasin
+# Sanal makinede veya "nexo.safe" cekirdek parametresiyle yazilim cizimi (ekran karti sorunlarina karsi)
 if grep -qw 'nexo.safe' /proc/cmdline 2>/dev/null || { command -v systemd-detect-virt >/dev/null && systemd-detect-virt -q; }; then
   export WLR_RENDERER=pixman NEXO_SOFTGL=1
 fi
 
-# Ekran kartı (DRM) aygıtı yoksa sürücüleri yüklemeyi dene ve 10 sn'ye kadar bekle
+# Ekran karti (DRM) aygiti yoksa suruculeri yuklemeyi dene ve 10 sn'ye kadar bekle
 if ! ls /dev/dri/card* >/dev/null 2>&1; then
-  say "Ekran aygıtı bulunamadı; sürücüler yükleniyor…"
+  say "Ekran aygiti bulunamadi; suruculer yukleniyor…"
   sudo -n modprobe -a vmwgfx virtio_gpu bochs simpledrm 2>/dev/null
   for _ in $(seq 1 20); do ls /dev/dri/card* >/dev/null 2>&1 && break; sleep 0.5; done
 fi
-ls /dev/dri/card* >/dev/null 2>&1 || say "Uyarı: ekran aygıtı hâlâ yok (VM ayarında Ekran › 3B hızlandırma açık olmalı)."
+ls /dev/dri/card* >/dev/null 2>&1 || say "Uyari: ekran aygiti hala yok (VM ayarinda Ekran › 3B hizlandirma acik olmali)."
 
-run_cage() {
+RT="$XDG_RUNTIME_DIR/nexo-$(id -u)"
+T1="${NEXO_T1:-60}"; T3="${NEXO_T3:-75}"
+
+# Bir deneme: cage'i arka planda baslat; arayuz acilinca (ui-ok) oturum bitene dek bekle,
+# acilmazsa sure dolunca kapat ve basarisiz say.
+attempt() {
+  local mode=$1 limit=$2 t=0 cpid
+  rm -f "$RT/ui-ok"
   : >"$LOG/cage.log"
-  cage -s -- /usr/local/lib/nexo/nexo-inner >>"$LOG/cage.log" 2>&1
+  NEXO_BROWSER_MODE=$mode cage -s -- /usr/local/lib/nexo/nexo-inner >>"$LOG/cage.log" 2>&1 &
+  cpid=$!
+  while kill -0 "$cpid" 2>/dev/null; do
+    if [[ -e $RT/ui-ok ]]; then wait "$cpid"; return 0; fi
+    (( t >= limit )) && break
+    sleep 1; t=$((t + 1))
+  done
+  if kill -0 "$cpid" 2>/dev/null; then kill "$cpid" 2>/dev/null; sleep 1; kill -9 "$cpid" 2>/dev/null; fi
+  wait "$cpid" 2>/dev/null
+  pkill -u "$(id -u)" -x -e chromium >/dev/null 2>&1; pkill -u "$(id -u)" -x firefox-esr >/dev/null 2>&1
+  pkill -u "$(id -u)" -f 'nexod' >/dev/null 2>&1
+  return 1
 }
 
 if grep -qw 'nexo.debug' /proc/cmdline 2>/dev/null; then
-  say "Hata ayıklama kipi: masaüstü başlatılmadı. Rapor:"
-  sleep 4
+  say "Hata ayiklama kipi: masaustu baslatilmadi. Rapor:"
+  sleep 3
   nexo-doctor
-  echo; echo "Masaüstünü denemek için:  nexo-session"
+  echo; echo "Masaustunu denemek icin:  nexo-session"
   exit 3
 fi
 
-say "Masaüstü başlatılıyor… (ilk açılışta 20-40 sn sürebilir)"
-t0=$(date +%s)
-run_cage; rc=$?
-if (( $(date +%s) - t0 < 15 )) && [[ $rc -ne 0 ]]; then
-  say "Ekran açılamadı (kod $rc). Yazılım çizimiyle yeniden deniyorum…"
-  cp "$LOG/cage.log" "$LOG/cage.first.log" 2>/dev/null
-  export WLR_RENDERER=pixman NEXO_SOFTGL=1
-  t0=$(date +%s)
-  run_cage; rc=$?
-  if (( $(date +%s) - t0 < 15 )) && [[ $rc -ne 0 ]]; then
-    say "Ekran yine açılamadı (kod $rc)."
-    exit 3
-  fi
-fi
-exit 0
+say "Masaustu baslatiliyor... (ilk acilista 1 dakikaya kadar surebilir)"
+n=0
+for spec in "1 $T1" "2 $T1" "3 $T3"; do
+  n=$((n + 1)); set -- $spec
+  (( n > 1 )) && say "Yontem $n/3 deneniyor..."
+  if attempt "$1" "$2"; then exit 0; fi
+  cp "$LOG/cage.log" "$LOG/cage.$n.log" 2>/dev/null
+done
+
+say "Masaustu acilamadi. Durum raporu:"
+nexo-doctor
+exit 3

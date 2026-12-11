@@ -34,17 +34,23 @@ if "$PY" -c "import numpy, sounddevice, faster_whisper" 2>/dev/null; then
 fi
 
 # 3) tam ekran kabuk (ön planda: kapanınca oturum biter)
-BROWSER=""
-for b in chromium chromium-browser google-chrome google-chrome-stable; do
-  command -v "$b" >/dev/null && { BROWSER=$b; break; }
-done
-if [[ -n $BROWSER ]]; then
-  FLAGS=(--kiosk "--app=$URL" --user-data-dir="$LOG/browser" --no-first-run --no-default-browser-check
-         --ozone-platform=wayland --disable-features=Translate --disable-dev-shm-usage --disable-pinch --overscroll-history-navigation=0)
-  [[ -n ${NEXO_SOFTGL:-} ]] && FLAGS+=(--disable-gpu)
-  "$BROWSER" "${FLAGS[@]}" >>"$LOG/browser.log" 2>&1
-elif command -v firefox >/dev/null; then
-  firefox --kiosk "$URL"
+# Kip 1: Chromium (Wayland) | 2: Chromium (Xwayland, yazılım çizimi) | 3: Firefox
+MODE="${NEXO_BROWSER_MODE:-1}"
+find_bin() { for b in "$@"; do command -v "$b" >/dev/null && { echo "$b"; return 0; }; done; return 1; }
+if [[ $MODE == 3 ]]; then
+  BROWSER=$(find_bin firefox-esr firefox) || { echo "Firefox yok" >&2; exit 1; }
+  mkdir -p "$LOG/firefox"
+  MOZ_ENABLE_WAYLAND=1 LIBGL_ALWAYS_SOFTWARE=1 MOZ_WEBRENDER=0 \
+    "$BROWSER" --kiosk --new-instance --profile "$LOG/firefox" "$URL" >>"$LOG/browser.log" 2>&1
 else
-  echo "Tarayıcı yok" >&2; sleep 5; exit 1
+  BROWSER=$(find_bin chromium chromium-browser google-chrome google-chrome-stable) || { echo "Tarayıcı yok" >&2; exit 1; }
+  FLAGS=(--kiosk "--app=$URL" --user-data-dir="$LOG/browser" --no-first-run --no-default-browser-check
+         --disable-features=Translate --disable-dev-shm-usage --disable-pinch --overscroll-history-navigation=0)
+  if [[ $MODE == 2 ]]; then
+    FLAGS+=(--ozone-platform=x11 --disable-gpu --in-process-gpu)
+  else
+    FLAGS+=(--ozone-platform=wayland)
+    [[ -n ${NEXO_SOFTGL:-} ]] && FLAGS+=(--disable-gpu)
+  fi
+  "$BROWSER" "${FLAGS[@]}" >>"$LOG/browser.log" 2>&1
 fi
