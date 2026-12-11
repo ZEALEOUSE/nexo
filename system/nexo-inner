@@ -20,7 +20,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# 1) yerel sunucu
+# 1) yerel sunucu (onceki denemeden kalan eski anahtar dosyasi tarayiciya yanlis adres verir: once sil)
+rm -f "$RUNTIME/token"
 "$PY" -m nexod >"$LOG/nexod.log" 2>&1 &
 NEXOD_PID=$!
 for _ in $(seq 1 60); do [[ -s $RUNTIME/token ]] && break; sleep 0.1; done
@@ -34,12 +35,28 @@ if "$PY" -c "import numpy, sounddevice, faster_whisper" 2>/dev/null; then
 fi
 
 # 3) tam ekran kabuk (ön planda: kapanınca oturum biter)
-# Kip 1,4: Chromium (Wayland) | 2: Chromium (yazılım çizimi) | 3: Firefox
+# Kip 1: Firefox (VirtualBox'ta calisan yontem) | 2,3,4: Chromium (Wayland)
 MODE="${NEXO_BROWSER_MODE:-1}"
 find_bin() { for b in "$@"; do command -v "$b" >/dev/null && { echo "$b"; return 0; }; done; return 1; }
-if [[ $MODE == 3 ]]; then
+if [[ $MODE == 1 ]]; then
   BROWSER=$(find_bin firefox-esr firefox) || { echo "Firefox yok" >&2; exit 1; }
   mkdir -p "$LOG/firefox"
+  # Ilk acilis sayfalari, varsayilan tarayici sorusu ve veri toplama bildirimleri kiosk'u bozmasin
+  cat > "$LOG/firefox/user.js" <<'PREFS'
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("startup.homepage_welcome_url", "");
+user_pref("startup.homepage_welcome_url.additional", "");
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("datareporting.healthreport.uploadEnabled", false);
+user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
+user_pref("browser.tabs.warnOnClose", false);
+user_pref("browser.sessionstore.resume_from_crash", false);
+user_pref("browser.cache.disk.enable", false);
+user_pref("gfx.webrender.software", true);
+user_pref("layers.acceleration.disabled", true);
+PREFS
   MOZ_ENABLE_WAYLAND=1 LIBGL_ALWAYS_SOFTWARE=1 MOZ_WEBRENDER=0 \
     "$BROWSER" --kiosk --new-instance --profile "$LOG/firefox" "$URL" >>"$LOG/browser.log" 2>&1
 else
@@ -48,6 +65,6 @@ else
          --disable-features=Translate --disable-dev-shm-usage --disable-pinch --overscroll-history-navigation=0)
   FLAGS+=(--ozone-platform=wayland)
   [[ -n ${NEXO_SOFTGL:-} ]] && FLAGS+=(--disable-gpu)
-  [[ $MODE == 2 ]] && FLAGS+=(--in-process-gpu)
+  [[ $MODE == 3 ]] && FLAGS+=(--in-process-gpu)
   "$BROWSER" "${FLAGS[@]}" >>"$LOG/browser.log" 2>&1
 fi

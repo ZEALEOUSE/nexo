@@ -39,7 +39,19 @@ fi
 ls /dev/dri/card* >/dev/null 2>&1 || say "Uyari: ekran aygiti hala yok (VM ayarinda Ekran › 3B hizlandirma acik olmali)."
 
 RT="$XDG_RUNTIME_DIR/nexo-$(id -u)"
-T1="${NEXO_T1:-60}"; T3="${NEXO_T3:-75}"
+T1="${NEXO_T1:-100}"; T3="${NEXO_T3:-60}"   # ilk acilista tarayici yavas yuklenebilir
+
+# Bir deneme: cage'i arka planda baslat; arayuz acilinca (ui-ok) oturum bitene dek bekle,
+# acilmazsa sure dolunca kapat ve basarisiz say.
+# Her kip: cage renderer'i + tarayici. pixman, vmwgfx (VirtualBox) ile bellek ayiramadigi icin son sirada.
+mode_env() {
+  case $1 in
+    1) echo "WLR_RENDERER=gles2 WLR_RENDERER_ALLOW_SOFTWARE=1 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe NEXO_SOFTGL=1" ;;
+    2) echo "WLR_RENDERER=gles2 WLR_RENDERER_ALLOW_SOFTWARE=1" ;;
+    3) echo "WLR_RENDERER=gles2 WLR_RENDERER_ALLOW_SOFTWARE=1 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe NEXO_SOFTGL=1" ;;
+    *) echo "WLR_RENDERER=pixman NEXO_SOFTGL=1" ;;
+  esac
+}
 
 # Bir deneme: cage'i arka planda baslat; arayuz acilinca (ui-ok) oturum bitene dek bekle,
 # acilmazsa sure dolunca kapat ve basarisiz say.
@@ -57,7 +69,8 @@ mode_env() {
 # acilmazsa sure dolunca kapat ve basarisiz say.
 attempt() {
   local mode=$1 limit=$2 t=0 cpid
-  rm -f "$RT/ui-ok"
+  rm -f "$RT/ui-ok" "$RT/token"
+  pkill -u "$(id -u)" -f 'python3 -m nexod' >/dev/null 2>&1
   : >"$LOG/cage.log"
   # shellcheck disable=SC2046
   env $(mode_env "$mode") NEXO_BROWSER_MODE=$mode cage -s -- /usr/local/lib/nexo/nexo-inner >>"$LOG/cage.log" 2>&1 &
@@ -74,9 +87,9 @@ attempt() {
   return 1
 }
 
-say "Masaustu baslatiliyor... (ilk acilista 1 dakikaya kadar surebilir)"
+say "Masaustu baslatiliyor... (ilk acilista 2 dakikaya kadar surebilir)"
 n=0
-for spec in "1 $T1" "2 $T1" "3 $T3" "4 $T1"; do
+for spec in "1 $T1" "2 $T1" "3 $T1" "4 $T3"; do
   n=$((n + 1)); set -- $spec
   (( n > 1 )) && say "Yontem $n/4 deneniyor..."
   if attempt "$1" "$2"; then exit 0; fi
