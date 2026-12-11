@@ -27,7 +27,7 @@ export WLR_NO_HARDWARE_CURSORS=1
 export WLR_LIBINPUT_NO_DEVICES=1   # fare/klavye gec gelse de cage kapanmasin
 # Sanal makinede veya "nexo.safe" cekirdek parametresiyle yazilim cizimi (ekran karti sorunlarina karsi)
 if grep -qw 'nexo.safe' /proc/cmdline 2>/dev/null || { command -v systemd-detect-virt >/dev/null && systemd-detect-virt -q; }; then
-  export WLR_RENDERER=pixman NEXO_SOFTGL=1
+  export NEXO_SOFTGL=1   # tarayici yazilim cizimi (cage'in renderer'i her denemede ayri secilir)
 fi
 
 # Ekran karti (DRM) aygiti yoksa suruculeri yuklemeyi dene ve 10 sn'ye kadar bekle
@@ -43,11 +43,24 @@ T1="${NEXO_T1:-60}"; T3="${NEXO_T3:-75}"
 
 # Bir deneme: cage'i arka planda baslat; arayuz acilinca (ui-ok) oturum bitene dek bekle,
 # acilmazsa sure dolunca kapat ve basarisiz say.
+# Her kip: cage renderer'i + tarayici. pixman, vmwgfx (VirtualBox) ile bellek ayiramadigi icin son sirada.
+mode_env() {
+  case $1 in
+    1) echo "WLR_RENDERER=gles2 WLR_RENDERER_ALLOW_SOFTWARE=1" ;;
+    2) echo "WLR_RENDERER=gles2 WLR_RENDERER_ALLOW_SOFTWARE=1 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe NEXO_SOFTGL=1" ;;
+    3) echo "WLR_RENDERER=gles2 WLR_RENDERER_ALLOW_SOFTWARE=1 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe NEXO_SOFTGL=1" ;;
+    *) echo "WLR_RENDERER=pixman NEXO_SOFTGL=1" ;;
+  esac
+}
+
+# Bir deneme: cage'i arka planda baslat; arayuz acilinca (ui-ok) oturum bitene dek bekle,
+# acilmazsa sure dolunca kapat ve basarisiz say.
 attempt() {
   local mode=$1 limit=$2 t=0 cpid
   rm -f "$RT/ui-ok"
   : >"$LOG/cage.log"
-  NEXO_BROWSER_MODE=$mode cage -s -- /usr/local/lib/nexo/nexo-inner >>"$LOG/cage.log" 2>&1 &
+  # shellcheck disable=SC2046
+  env $(mode_env "$mode") NEXO_BROWSER_MODE=$mode cage -s -- /usr/local/lib/nexo/nexo-inner >>"$LOG/cage.log" 2>&1 &
   cpid=$!
   while kill -0 "$cpid" 2>/dev/null; do
     if [[ -e $RT/ui-ok ]]; then wait "$cpid"; return 0; fi
@@ -56,24 +69,16 @@ attempt() {
   done
   if kill -0 "$cpid" 2>/dev/null; then kill "$cpid" 2>/dev/null; sleep 1; kill -9 "$cpid" 2>/dev/null; fi
   wait "$cpid" 2>/dev/null
-  pkill -u "$(id -u)" -x -e chromium >/dev/null 2>&1; pkill -u "$(id -u)" -x firefox-esr >/dev/null 2>&1
+  pkill -u "$(id -u)" -x chromium >/dev/null 2>&1; pkill -u "$(id -u)" -x firefox-esr >/dev/null 2>&1
   pkill -u "$(id -u)" -f 'nexod' >/dev/null 2>&1
   return 1
 }
 
-if grep -qw 'nexo.debug' /proc/cmdline 2>/dev/null; then
-  say "Hata ayiklama kipi: masaustu baslatilmadi. Rapor:"
-  sleep 3
-  nexo-doctor
-  echo; echo "Masaustunu denemek icin:  nexo-session"
-  exit 3
-fi
-
 say "Masaustu baslatiliyor... (ilk acilista 1 dakikaya kadar surebilir)"
 n=0
-for spec in "1 $T1" "2 $T1" "3 $T3"; do
+for spec in "1 $T1" "2 $T1" "3 $T3" "4 $T1"; do
   n=$((n + 1)); set -- $spec
-  (( n > 1 )) && say "Yontem $n/3 deneniyor..."
+  (( n > 1 )) && say "Yontem $n/4 deneniyor..."
   if attempt "$1" "$2"; then exit 0; fi
   cp "$LOG/cage.log" "$LOG/cage.$n.log" 2>/dev/null
 done

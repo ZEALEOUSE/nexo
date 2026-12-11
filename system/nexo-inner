@@ -34,7 +34,7 @@ if "$PY" -c "import numpy, sounddevice, faster_whisper" 2>/dev/null; then
 fi
 
 # 3) tam ekran kabuk (ön planda: kapanınca oturum biter)
-# Kip 1: Chromium (Wayland) | 2: Chromium (Xwayland, yazılım çizimi) | 3: Firefox
+# Kip 1,4: Chromium (Wayland) | 2: Chromium (yazılım çizimi) | 3: Firefox
 MODE="${NEXO_BROWSER_MODE:-1}"
 find_bin() { for b in "$@"; do command -v "$b" >/dev/null && { echo "$b"; return 0; }; done; return 1; }
 if [[ $MODE == 3 ]]; then
@@ -46,11 +46,8 @@ else
   BROWSER=$(find_bin chromium chromium-browser google-chrome google-chrome-stable) || { echo "Tarayıcı yok" >&2; exit 1; }
   FLAGS=(--kiosk "--app=$URL" --user-data-dir="$LOG/browser" --no-first-run --no-default-browser-check
          --disable-features=Translate --disable-dev-shm-usage --disable-pinch --overscroll-history-navigation=0)
-  if [[ $MODE == 2 ]]; then
-    FLAGS+=(--ozone-platform=x11 --disable-gpu --in-process-gpu)
-  else
-    FLAGS+=(--ozone-platform=wayland)
-    [[ -n ${NEXO_SOFTGL:-} ]] && FLAGS+=(--disable-gpu)
-  fi
+  FLAGS+=(--ozone-platform=wayland)
+  [[ -n ${NEXO_SOFTGL:-} ]] && FLAGS+=(--disable-gpu)
+  [[ $MODE == 2 ]] && FLAGS+=(--in-process-gpu)
   "$BROWSER" "${FLAGS[@]}" >>"$LOG/browser.log" 2>&1
 fi

@@ -5,7 +5,7 @@ if [ "$(tty 2>/dev/null)" = "/dev/tty1" ] && [ -z "${WAYLAND_DISPLAY:-}" ] && [ 
   if [ "$?" -eq 3 ]; then
     echo
     echo "Nexo masaustu acilamadi. Durumu gormek icin sunu yaz:  nexo-doctor"
-    echo "Tekrar denemek icin:  nexo-session     Guvenli grafikle acmak icin yeniden baslatip 2. menu satirini sec."
+    echo "Tekrar denemek icin:  nexo-session     "
   else
     exit 0
   fi
